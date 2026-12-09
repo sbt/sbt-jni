@@ -22,9 +22,24 @@ object JniLoad extends AutoPlugin {
   }
 
   import autoImport._
+  import JniNative.autoImport.{nativePlatformOverride, NativePlatformEnv, NativePlatformProperty}
+
+  // JniLoad is enabled on every project, so the default is defined even where JniNative is not
+  override def globalSettings: Seq[Setting[?]] = Seq(
+    nativePlatformOverride := Option(System.getProperty(NativePlatformProperty))
+      .orElse(Option(System.getenv(NativePlatformEnv)))
+      .map(_.trim)
+      .filter(_.nonEmpty)
+  )
+
+  // pass the override to the runtime loader of forked JVMs; non-forked ones share the system properties of sbt
+  private def platformJavaOptions(platform: Option[String]): Seq[String] =
+    platform.toSeq.map(p => s"-D$NativePlatformProperty=$p")
 
   lazy val settings: Seq[Setting[?]] = Seq(
     sbtJniCoreScope := Provided,
+    Compile / run / javaOptions ++= platformJavaOptions(nativePlatformOverride.value),
+    Test / javaOptions ++= platformJavaOptions(nativePlatformOverride.value),
     // Macro Paradise plugin and dependencies are needed to expand annotation macros.
     // Once expanded however, downstream projects don't need these dependencies anymore
     // (hence the "Provided" configuration).

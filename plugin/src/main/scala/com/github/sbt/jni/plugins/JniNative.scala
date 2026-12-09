@@ -32,19 +32,11 @@ object JniNative extends AutoPlugin {
      */
     final val NativePlatformEnv = "SBT_JNI_PLATFORM"
 
-    /**
-     * The platform set through the [[NativePlatformProperty]] system property or the [[NativePlatformEnv]] environment variable. It is the same
-     * override `com.github.sbt.jni.syntax.NativeLoader` honors at runtime, and the default `nativePlatform` already uses it; use it to compose a
-     * custom default, e.g.
-     * {{{
-     * nativePlatform := nativePlatformOverride.getOrElse("x86_64-windows")
-     * }}}
-     */
-    def nativePlatformOverride: Option[String] =
-      Option(System.getProperty(NativePlatformProperty))
-        .orElse(Option(System.getenv(NativePlatformEnv)))
-        .map(_.trim)
-        .filter(_.nonEmpty)
+    val nativePlatformOverride = settingKey[Option[String]](
+      "Platform that overrides the detected one, both for the build (`nativePlatform`) and for the runtime loader of forked `run` and `test` " +
+        "(passed as `-Dsbt.jni.platform=<platform>`). Defaults to the `sbt.jni.platform` system property or the `SBT_JNI_PLATFORM` " +
+        "environment variable, if set."
+    )
 
     val nativeBuildTool = taskKey[BuildTool](
       "The build tool to be used when building a native library."
@@ -107,7 +99,7 @@ object JniNative extends AutoPlugin {
 
   lazy val settings: Seq[Setting[?]] = Seq(
     // must match `com.github.sbt.jni.syntax.NativeLoader.platform` (and the scala-2 `@nativeLoader` macro) of project `core`
-    nativePlatform := nativePlatformOverride.getOrElse(nativePlatformSystem),
+    nativePlatform := nativePlatformOverride.value.getOrElse(nativePlatformSystem),
     nativeCompile / sourceDirectory := sourceDirectory.value / "native",
     nativeCompile / target := target.value / "native" / nativePlatform.value,
     nativeBuildTool := Def.uncached {

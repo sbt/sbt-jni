@@ -280,7 +280,11 @@ sbt -Dsbt.jni.platform=armv7l-linux
 java -Dsbt.jni.platform=armv7l-linux
 ```
 
-Note that forked JVMs (`fork := true`) inherit environment variables but not sbt's system properties.
+Both are read into the `nativePlatformOverride` setting, which can also be set in the build. It is used as `nativePlatform`, and is passed to forked `run` and `test` JVMs (`fork := true`) as `-Dsbt.jni.platform`, so that the runtime loader picks the same platform:
+
+```scala
+ThisBuild / nativePlatformOverride := Some("armv7l-linux")
+```
 
 ## Canonical Use
 
