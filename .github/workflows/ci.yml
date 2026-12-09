@@ -40,7 +40,7 @@ jobs:
         run: sbt "+ scalafmtCheckAll"
 
       - name: Compile and unit-test (sbt 1 and sbt 2)
-        run: sbt "+ plugin/test"
+        run: sbt "+ core/test" "+ plugin/test"
 
       - name: Scripted tests against sbt 1
         run: sbt test-plugin-sbt1
@@ -48,9 +48,38 @@ jobs:
       - name: Scripted tests against sbt 2
         run: sbt test-plugin-sbt2
 
+  build-windows:
+    name: Build and Test (windows-latest)
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != 'sbt/sbt-jni'
+    strategy:
+      matrix:
+        java: [17]
+        distribution: [temurin]
+    runs-on: windows-latest
+    defaults:
+      run:
+        # Git Bash: the bash sbt runner, with `uname` on the PATH, which platform detection must not use on Windows
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: coursier/cache-action@v9
+      - uses: actions/setup-java@v6
+        with:
+          distribution: ${{ matrix.distribution }}
+          java-version: ${{ matrix.java }}
+
+      - name: Install sbt
+        uses: sbt/setup-sbt@v1
+
+      # formatting is checked on the other platforms; git on Windows checks out CRLF line endings
+      - name: Compile and unit-test (sbt 1 and sbt 2)
+        run: sbt --server "+ core/test" "+ plugin/test"
+
   publish:
     name: Publish Artifacts
-    needs: [build]
+    needs: [build, build-windows]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     strategy:
       matrix:
