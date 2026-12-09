@@ -12,11 +12,21 @@ jobs:
     name: Build and Test
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != 'sbt/sbt-jni'
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: [macos-latest, ubuntu-latest, windows-latest]
         java: [17, 21, 25]
         distribution: [temurin]
+        exclude:
+          # Windows runs unit tests only; a single JDK 21 is enough
+          - os: windows-latest
+            java: 17
+          - os: windows-latest
+            java: 25
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,27 +36,31 @@ jobs:
         with:
           distribution: ${{ matrix.distribution }}
           java-version: ${{ matrix.java }}
-      
+
       - name: Install sbt
         uses: sbt/setup-sbt@v1
 
       - run: python3 -m pip install --break-system-packages meson ninja
-        if: ${{ matrix.os == 'macos-latest' }}
-      
-      - run: python3 -m pip install meson ninja
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: matrix.os == 'macos-latest'
 
+      - run: python3 -m pip install meson ninja
+        if: matrix.os == 'ubuntu-latest'
+
+      # git on Windows checks out CRLF line endings, so formatting is checked elsewhere
       - name: Check formatting
-        run: sbt "+ scalafmtCheckAll"
+        if: matrix.os != 'windows-latest'
+        run: sbt --server "+ scalafmtCheckAll"
 
       - name: Compile and unit-test (sbt 1 and sbt 2)
-        run: sbt "+ plugin/test"
+        run: sbt --server "+ core/test" "+ plugin/test"
 
       - name: Scripted tests against sbt 1
-        run: sbt test-plugin-sbt1
+        if: matrix.os != 'windows-latest'
+        run: sbt --server test-plugin-sbt1
 
       - name: Scripted tests against sbt 2
-        run: sbt test-plugin-sbt2
+        if: matrix.os != 'windows-latest'
+        run: sbt --server test-plugin-sbt2
 
   publish:
     name: Publish Artifacts

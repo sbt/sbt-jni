@@ -46,6 +46,7 @@ lazy val root = (project in file("."))
 lazy val core = project
   .settings(
     name := "sbt-jni-core",
+    libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % Test,
     scalaVersion := scalaVersions.head,
     crossScalaVersions := scalaVersions,
     scalacOptions += {
