@@ -10,26 +10,37 @@ class NativeLoader(nativeLibrary: String) {
 object NativeLoader {
 
   /**
+   * System property that overrides the detected [[platform]], e.g. `-Dsbt.jni.platform=armv7l-linux`.
+   */
+  final val PlatformProperty = "sbt.jni.platform"
+
+  /**
+   * Environment variable that overrides the detected [[platform]]; [[PlatformProperty]] takes precedence.
+   */
+  final val PlatformEnv = "SBT_JNI_PLATFORM"
+
+  /**
    * Platform (`<arch>-<kernel>`) used to locate native libraries.
    *
-   * On Windows, derived from normalized `os.name` and `os.arch` JVM properties. On other platforms, derived from `uname -sm`, falling back to the
-   * same JVM properties.
+   * If set, the [[PlatformProperty]] system property or the [[PlatformEnv]] environment variable is used as is. If not set, on Windows, derived from
+   * normalized `os.name` and `os.arch` JVM properties. On other platforms, derived from `uname -sm`, falling back to the same JVM properties.
+   * Evaluated once, on the first packaged library load.
    */
   lazy val platform: String = {
-    def norm(s: String): String = s.toLowerCase(Locale.ROOT).replaceAll("\\s", "")
+    def normalize(s: String): String = s.toLowerCase(Locale.ROOT).replaceAll("\\s", "")
 
     val osName = System.getProperty("os.name", "")
     val isWindows = osName.toLowerCase(Locale.ROOT).startsWith("windows")
 
     def fromJvm: String = {
-      val os = norm(osName)
+      val os = normalize(osName)
       val kernel =
         if (os.startsWith("windows")) "windows"
         else if (os.startsWith("mac")) "darwin"
         else if (os.startsWith("linux")) "linux"
         else os
       // normalized to the values `uname -m` reports
-      val arch = norm(System.getProperty("os.arch", "")) match {
+      val arch = normalize(System.getProperty("os.arch", "")) match {
         case "amd64" | "x86_64"                        => "x86_64"
         case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
         case "aarch64" | "arm64"                       => "aarch64"
@@ -41,14 +52,19 @@ object NativeLoader {
     def fromUname: Option[String] =
       try {
         scala.sys.process.Process(Seq("uname", "-sm")).!!.trim.split("\\s+") match {
-          case Array(kernel, arch) => Some(norm(arch) + "-" + norm(kernel))
+          case Array(kernel, arch) => Some(normalize(arch) + "-" + normalize(kernel))
           case _                   => None
         }
       } catch {
         case _: Exception => None
       }
 
-    if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
+    def fromSystem: String = if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
+
+    def fromOverride: Option[String] =
+      Option(System.getProperty(PlatformProperty)).orElse(Option(System.getenv(PlatformEnv))).map(_.trim).filter(_.nonEmpty)
+
+    fromOverride.getOrElse(fromSystem)
   }
 
   def load(nativeLibrary: String): Unit = {

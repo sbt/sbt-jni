@@ -5,7 +5,6 @@ import build._
 import com.github.sbt.jni.plugins.JniPluginCompat._
 import sbt._
 import sbt.Keys._
-import sys.process._
 
 /**
  * Wraps a native build system in sbt tasks.
@@ -23,6 +22,30 @@ object JniNative extends AutoPlugin {
       "Platform (architecture-kernel) of the system this build is running on."
     )
 
+    /**
+     * System property that overrides the platform, e.g. `sbt -Dsbt.jni.platform=x86_64-windows`.
+     */
+    final val NativePlatformProperty = "sbt.jni.platform"
+
+    /**
+     * Environment variable that overrides the platform; [[NativePlatformProperty]] takes precedence.
+     */
+    final val NativePlatformEnv = "SBT_JNI_PLATFORM"
+
+    /**
+     * The platform set through the [[NativePlatformProperty]] system property or the [[NativePlatformEnv]] environment variable. It is the same
+     * override `com.github.sbt.jni.syntax.NativeLoader` honors at runtime, and the default `nativePlatform` already uses it; use it to compose a
+     * custom default, e.g.
+     * {{{
+     * nativePlatform := nativePlatformOverride.getOrElse("x86_64-windows")
+     * }}}
+     */
+    def nativePlatformOverride: Option[String] =
+      Option(System.getProperty(NativePlatformProperty))
+        .orElse(Option(System.getenv(NativePlatformEnv)))
+        .map(_.trim)
+        .filter(_.nonEmpty)
+
     val nativeBuildTool = taskKey[BuildTool](
       "The build tool to be used when building a native library."
     )
@@ -38,32 +61,53 @@ object JniNative extends AutoPlugin {
   }
   import autoImport._
 
+  /**
+   * Platform (`<arch>-<kernel>`) of the JVM running sbt, ignoring the override.
+   *
+   * On Windows, derived from normalized `os.name` and `os.arch` JVM properties. On other platforms, derived from `uname -sm`, falling back to the
+   * same JVM properties.
+   */
+  private[jni] def nativePlatformSystem: String = {
+    def normalize(s: String): String = s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s", "")
+
+    val osName = System.getProperty("os.name", "")
+    val isWindows = osName.toLowerCase(java.util.Locale.ROOT).startsWith("windows")
+
+    def fromJvm: String = {
+      val os = normalize(osName)
+      val kernel =
+        if (os.startsWith("windows")) "windows"
+        else if (os.startsWith("mac")) "darwin"
+        else if (os.startsWith("linux")) "linux"
+        else os
+      // normalized to the values `uname -m` reports
+      val arch = normalize(System.getProperty("os.arch", "")) match {
+        case "amd64" | "x86_64"                        => "x86_64"
+        case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
+        case "aarch64" | "arm64"                       => "aarch64"
+        case other                                     => other
+      }
+      arch + "-" + kernel
+    }
+
+    def fromUname: Option[String] =
+      try {
+        scala.sys.process.Process(Seq("uname", "-sm")).!!.trim.split("\\s+") match {
+          case Array(kernel, arch) => Some(normalize(arch) + "-" + normalize(kernel))
+          case _                   => None
+        }
+      } catch {
+        case _: Exception => None
+      }
+
+    if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
+  }
+
   val nativeBuildToolInstance = taskKey[BuildTool#Instance]("Get an instance of the current native build tool.")
 
   lazy val settings: Seq[Setting[?]] = Seq(
-    // the value retruned must match that of `com.github.sbt.jni.PlatformMacros#current()` of project `macros`
-    nativePlatform := {
-      try {
-        val lines = Process("uname -sm").lineStream
-        if (lines.isEmpty) {
-          sys.error("Error occured trying to run `uname`")
-        }
-        // uname -sm returns "<kernel> <hardware name>"
-        val parts = lines.head.split(" ")
-        if (parts.length != 2) {
-          sys.error("'uname -sm' returned unexpected string: " + lines.head)
-        } else {
-          val arch = parts(1).toLowerCase.replaceAll("\\s", "")
-          val kernel = parts(0).toLowerCase.replaceAll("\\s", "")
-          arch + "-" + kernel
-        }
-      } catch {
-        case _: Exception =>
-          sLog.value.error("Error trying to determine platform.")
-          sLog.value.warn("Cannot determine platform! It will be set to 'unknown'.")
-          "unknown-unknown"
-      }
-    },
+    // must match `com.github.sbt.jni.syntax.NativeLoader.platform` (and the scala-2 `@nativeLoader` macro) of project `core`
+    nativePlatform := nativePlatformOverride.getOrElse(nativePlatformSystem),
     nativeCompile / sourceDirectory := sourceDirectory.value / "native",
     nativeCompile / target := target.value / "native" / nativePlatform.value,
     nativeBuildTool := Def.uncached {

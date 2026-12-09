@@ -43,20 +43,20 @@ class nativeLoaderAnnotationMacro(val c: Context) {
 
               val tmp: Path = Files.createTempDirectory("jni-")
               val plat: String = {
-                def norm(s: String): String = s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s", "")
+                def normalize(s: String): String = s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s", "")
 
                 val osName = System.getProperty("os.name", "")
                 val isWindows = osName.toLowerCase(java.util.Locale.ROOT).startsWith("windows")
 
                 def fromJvm: String = {
-                  val os = norm(osName)
+                  val os = normalize(osName)
                   val kernel =
                     if (os.startsWith("windows")) "windows"
                     else if (os.startsWith("mac")) "darwin"
                     else if (os.startsWith("linux")) "linux"
                     else os
                   // normalized to the values `uname -m` reports
-                  val arch = norm(System.getProperty("os.arch", "")) match {
+                  val arch = normalize(System.getProperty("os.arch", "")) match {
                     case "amd64" | "x86_64"                        => "x86_64"
                     case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
                     case "aarch64" | "arm64"                       => "aarch64"
@@ -68,14 +68,23 @@ class nativeLoaderAnnotationMacro(val c: Context) {
                 def fromUname: Option[String] =
                   try {
                     scala.sys.process.Process(Seq("uname", "-sm")).!!.trim.split("\\s+") match {
-                      case Array(kernel, arch) => Some(norm(arch) + "-" + norm(kernel))
+                      case Array(kernel, arch) => Some(normalize(arch) + "-" + normalize(kernel))
                       case _                   => None
                     }
                   } catch {
                     case _: Exception => None
                   }
 
-                if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
+                def fromSystem: String = if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
+
+                // -Dsbt.jni.platform / SBT_JNI_PLATFORM override the detected platform
+                def fromOverride: Option[String] =
+                  Option(System.getProperty("sbt.jni.platform"))
+                    .orElse(Option(System.getenv("SBT_JNI_PLATFORM")))
+                    .map(_.trim)
+                    .filter(_.nonEmpty)
+
+                fromOverride.getOrElse(fromSystem)
               }
 
               val resourcePath: String = "/native/" + plat + "/" + lib

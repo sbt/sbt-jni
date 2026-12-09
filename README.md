@@ -268,7 +268,19 @@ nativeBuildTool := Meson.make(Nil)
 |--------------------------------|---------------|
 | automatic, when JniNative enabled | [JniPackage.scala](plugin/src/main/scala/com/github/sbt/jni/plugins/JniPackage.scala) |
 
-This plugin packages native libraries produced by JniNative in a way that they can be transparently loaded with JniLoad. It uses the notion of a native "platform", defined as the architecture-kernel values returned by `uname -sm`. At runtime, on Windows (or when `uname` is not available) the platform of a packaged library is derived from the `os.name` and `os.arch` JVM properties instead, normalized to the values `uname -sm` would report (e.g. `x86_64-windows`, `aarch64-linux`, `arm64-darwin`). A native binary of a given platform is assumed to be executable on any machines of the same platform.
+This plugin packages native libraries produced by JniNative in a way that they can be transparently loaded with JniLoad. It uses the notion of a native "platform", defined as the architecture-kernel values returned by `uname -sm`. On Windows (or when `uname` is not available) the platform is derived from the `os.name` and `os.arch` JVM properties instead, normalized to the values `uname -sm` would report (e.g. `x86_64-windows`, `aarch64-linux`, `arm64-darwin`). A native binary of a given platform is assumed to be executable on any machines of the same platform.
+
+The platform can be overridden using either the `sbt.jni.platform` system property or the `SBT_JNI_PLATFORM` environment variable.
+
+```bash
+# Package native libraries under /native/armv7l-linux/
+sbt -Dsbt.jni.platform=armv7l-linux
+
+# Load native libraries from /native/armv7l-linux/
+java -Dsbt.jni.platform=armv7l-linux
+```
+
+Note that forked JVMs (`fork := true`) inherit environment variables but not sbt's system properties.
 
 ## Canonical Use
 
@@ -325,7 +337,6 @@ Real-world use-cases of sbt-jni include:
 
 - projects using `JniLoad` must use Scala versions 2.12, 2.13 or 3.8+
   - projects using `JniLoad` with Scala 3 should use it with the `sbtJniCoreScope := Compile` SBT key set
-- when building on Windows, `nativePlatform` has to be set explicitly to match the runtime platform, e.g. `nativePlatform := "x86_64-windows"` (or `aarch64-windows`)
 - without `uname`, 32-bit ARM variants (e.g. armv6 and armv7) cannot be told apart, since `os.arch` reports both as `arm`
 
 The goal of sbt-jni is to be the least intrusive possible. No transitive dependencies are added to projects using any plugin (some dependencies are added to the `provided` configuration, however these do not affect any downstream projects).
