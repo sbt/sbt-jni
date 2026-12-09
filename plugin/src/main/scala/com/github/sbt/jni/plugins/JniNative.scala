@@ -54,6 +54,28 @@ object JniNative extends AutoPlugin {
   import autoImport._
 
   /**
+   * `<arch>-<kernel>` derived from the given `os.name` and `os.arch` values, normalized to the values `uname -sm` reports.
+   */
+  private[jni] def nativePlatformFromJvm(osName: String, osArch: String): String = {
+    def normalize(s: String): String = s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s", "")
+
+    val os = normalize(osName)
+    val kernel =
+      if (os.startsWith("windows")) "windows"
+      else if (os.startsWith("mac")) "darwin"
+      else if (os.startsWith("linux")) "linux"
+      else os
+    // normalized to the values `uname -m` reports
+    val arch = normalize(osArch) match {
+      case "amd64" | "x86_64"                        => "x86_64"
+      case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
+      case "aarch64" | "arm64"                       => "aarch64"
+      case other                                     => other
+    }
+    arch + "-" + kernel
+  }
+
+  /**
    * Platform (`<arch>-<kernel>`) of the JVM running sbt, ignoring the override.
    *
    * On Windows, derived from normalized `os.name` and `os.arch` JVM properties. On other platforms, derived from `uname -sm`, falling back to the
@@ -65,22 +87,7 @@ object JniNative extends AutoPlugin {
     val osName = System.getProperty("os.name", "")
     val isWindows = osName.toLowerCase(java.util.Locale.ROOT).startsWith("windows")
 
-    def fromJvm: String = {
-      val os = normalize(osName)
-      val kernel =
-        if (os.startsWith("windows")) "windows"
-        else if (os.startsWith("mac")) "darwin"
-        else if (os.startsWith("linux")) "linux"
-        else os
-      // normalized to the values `uname -m` reports
-      val arch = normalize(System.getProperty("os.arch", "")) match {
-        case "amd64" | "x86_64"                        => "x86_64"
-        case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
-        case "aarch64" | "arm64"                       => "aarch64"
-        case other                                     => other
-      }
-      arch + "-" + kernel
-    }
+    def fromJvm: String = nativePlatformFromJvm(osName, System.getProperty("os.arch", ""))
 
     def fromUname: Option[String] =
       try {
