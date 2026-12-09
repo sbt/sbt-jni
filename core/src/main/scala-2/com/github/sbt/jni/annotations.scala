@@ -43,19 +43,39 @@ class nativeLoaderAnnotationMacro(val c: Context) {
 
               val tmp: Path = Files.createTempDirectory("jni-")
               val plat: String = {
-                val line = try {
-                  scala.sys.process.Process("uname -sm").!!.linesIterator.next()
-                } catch {
-                  case _: Exception => sys.error("Error running `uname` command")
-                }
-                val parts = line.split(" ")
-                if (parts.length != 2) {
-                  sys.error("Could not determine platform: 'uname -sm' returned unexpected string: " + line)
-                } else {
-                  val arch = parts(1).toLowerCase.replaceAll("\\s", "")
-                  val kernel = parts(0).toLowerCase.replaceAll("\\s", "")
+                def norm(s: String): String = s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s", "")
+
+                val osName = System.getProperty("os.name", "")
+                val isWindows = osName.toLowerCase(java.util.Locale.ROOT).startsWith("windows")
+
+                def fromJvm: String = {
+                  val os = norm(osName)
+                  val kernel =
+                    if (os.startsWith("windows")) "windows"
+                    else if (os.startsWith("mac")) "darwin"
+                    else if (os.startsWith("linux")) "linux"
+                    else os
+                  // normalized to the values `uname -m` reports
+                  val arch = norm(System.getProperty("os.arch", "")) match {
+                    case "amd64" | "x86_64"                        => "x86_64"
+                    case "aarch64" | "arm64" if kernel == "darwin" => "arm64"
+                    case "aarch64" | "arm64"                       => "aarch64"
+                    case other                                     => other
+                  }
                   arch + "-" + kernel
                 }
+
+                def fromUname: Option[String] =
+                  try {
+                    scala.sys.process.Process(Seq("uname", "-sm")).!!.trim.split("\\s+") match {
+                      case Array(kernel, arch) => Some(norm(arch) + "-" + norm(kernel))
+                      case _                   => None
+                    }
+                  } catch {
+                    case _: Exception => None
+                  }
+
+                if (isWindows) fromJvm else fromUname.getOrElse(fromJvm)
               }
 
               val resourcePath: String = "/native/" + plat + "/" + lib
@@ -72,6 +92,8 @@ class nativeLoaderAnnotationMacro(val c: Context) {
               } catch {
                 case ex: Exception => throw new UnsatisfiedLinkError(
                   "Error while extracting native library: " + ex)
+              } finally {
+                resourceStream.close()
               }
 
               System.load(extractedPath.toAbsolutePath.toString)
