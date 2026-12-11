@@ -57,7 +57,6 @@ object JniPackage extends AutoPlugin {
   import CollectionOps._
 
   lazy val settings: Seq[Setting[?]] = Seq(
-    enableNativeCompilation := true,
     unmanagedNativeDirectories := Seq(baseDirectory.value / "lib_native"),
     unmanagedPlatformDependentNativeDirectories := Seq(nativePlatform.value -> baseDirectory.value / "lib_native"),
     unmanagedNativeLibraries := Def.uncached {
@@ -103,7 +102,11 @@ object JniPackage extends AutoPlugin {
     }.taskValue
   )
 
-  override lazy val projectSettings = inConfig(Compile)(settings) ++ inConfig(Test)(settings) ++
-    Seq(crossPaths := false) // don't add scala version to native jars
+  override lazy val projectSettings =
+    Seq(
+      // project-level, so that `enableNativeCompilation := false` applies to both Compile and Test
+      enableNativeCompilation := true,
+      crossPaths := false // don't add scala version to native jars
+    ) ++ inConfig(Compile)(settings) ++ inConfig(Test)(settings)
 
 }
