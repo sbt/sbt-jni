@@ -1,5 +1,3 @@
-import scala.sys.process._
-
 val scalaVersions = Seq("3.8.4", "2.13.18", "2.12.21")
 val macrosParadiseVersion = "2.1.1"
 
@@ -13,20 +11,20 @@ ThisBuild / versionScheme := Some("semver-spec")
 ThisBuild / organization := "com.github.sbt"
 ThisBuild / scalacOptions ++= Seq("-deprecation", "-feature")
 ThisBuild / javacOptions ++= Seq("--release", "11")
-ThisBuild / licenses := Seq(("BSD New", url("http://opensource.org/licenses/BSD-3-Clause")))
-ThisBuild / homepage := Some(url("https://github.com/jodersky/sbt-jni"))
+ThisBuild / licenses := Seq(("BSD New", uri("https://opensource.org/licenses/BSD-3-Clause")))
+ThisBuild / homepage := Some(uri("https://github.com/sbt/sbt-jni"))
 ThisBuild / developers := List(
   Developer(
     "jodersky",
     "Jakob Odersky",
     "jakob@odersky.com",
-    url("https://jakob.odersky.com")
+    uri("https://jakob.odersky.com")
   ),
   Developer(
     "pomadchin",
     "Grigory Pomadchin",
     "@pomadchin",
-    url("https://github.com/pomadchin")
+    uri("https://github.com/pomadchin")
   )
 )
 
