@@ -286,6 +286,18 @@ Both are read into the `nativePlatformOverride` setting, which can also be set i
 ThisBuild / nativePlatformOverride := Some("armv7l-linux")
 ```
 
+#### Pre-built libraries
+
+Libraries that are not built by sbt-jni can be packaged from `lib_native` (`unmanagedNativeDirectories`). Files under `lib_native/<platform>/` are packaged as `/native/<platform>/`, e.g. `lib_native/x86_64-linux/libfoo.so` becomes `/native/x86_64-linux/libfoo.so`.
+
+If the project has no native sources to build, disable native compilation, so that only the pre-built libraries are packaged:
+
+```scala
+lazy val lib = project
+  .enablePlugins(JniPackage)
+  .settings(enableNativeCompilation := false)
+```
+
 ## Canonical Use
 
 *Keep in mind that sbt-jni is a __suite__ of plugins, there are many other use cases. This is a just a description of the most common one.*
