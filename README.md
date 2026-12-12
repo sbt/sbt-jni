@@ -322,11 +322,11 @@ By default, `Zig` build is launched with the `-Doptimize=ReleaseFast` flag. It i
 
 ```scala
 // default
-nativeBuildTool := Zig.make(Seq("-Doptimize=ReleaseFast"))
+nativeBuildTool := Def.uncached(Zig.make(Seq("-Doptimize=ReleaseFast")))
 // release with safety checks
-nativeBuildTool := Zig.make(Seq("-Doptimize=ReleaseSafe"))
+nativeBuildTool := Def.uncached(Zig.make(Seq("-Doptimize=ReleaseSafe")))
 // no flags passed, debug mode
-nativeBuildTool := Zig.make(Nil)
+nativeBuildTool := Def.uncached(Zig.make(Nil))
 ```
 
 ### JniPackage
