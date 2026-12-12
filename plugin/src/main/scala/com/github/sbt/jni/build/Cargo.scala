@@ -21,7 +21,8 @@ class Cargo(protected val configuration: Seq[String], protected val command: Str
   def release: Boolean = configuration.exists(_.toLowerCase.contains("release"))
 
   /**
-   * Target triple passed via `--target <triple>` or `--target=<triple>`, if any. When set, Cargo places artifacts into `<target-dir>/<triple>/<profile>`.
+   * Target triple passed via `--target <triple>` or `--target=<triple>`, if any. When set, Cargo places artifacts into
+   * `<target-dir>/<triple>/<profile>`.
    */
   def target: Option[String] =
     configuration

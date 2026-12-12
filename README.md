@@ -165,10 +165,7 @@ binaries into the native package:
 nativeMultipleOutputs := true
 ```
 
-The native build tool is configured via the `nativeBuildTool` task; build tools live in the `com.github.sbt.jni.build` package.
-On sbt 2.x, `nativeBuildTool` has to be wrapped into `Def.uncached`, since a `BuildTool` can't be stored in the sbt build cache;
-otherwise the build fails with `given evidence sjsonnew.JsonFormat[com.github.sbt.jni.build.BuildTool] is not found`.
-The examples below use the sbt 1.x syntax:
+Native build tool parameters can be overridden via `nativeBuildTool` (on sbt 2.x wrap it into `Def.uncached`):
 
 ```scala
 import com.github.sbt.jni.build._
@@ -207,11 +204,11 @@ It is possible to configure `CMake` by overriding the `nativeBuildTool` setting:
 
 ```scala
 // default 
-nativeBuildTool := CMake.make(Seq("-DCMAKE_BUILD_TYPE=Release", "-DSBT:BOOLEAN=true"))
+nativeBuildTool := Def.uncached(CMake.make(Seq("-DCMAKE_BUILD_TYPE=Release", "-DSBT:BOOLEAN=true")))
 // debug mode
-nativeBuildTool := CMake.make(Seq("-DCMAKE_BUILD_TYPE=Debug", "-DSBT:BOOLEAN=true"))
+nativeBuildTool := Def.uncached(CMake.make(Seq("-DCMAKE_BUILD_TYPE=Debug", "-DSBT:BOOLEAN=true")))
 // no flags passed
-nativeBuildTool := CMake.make(Nil)
+nativeBuildTool := Def.uncached(CMake.make(Nil))
 ```
 
 #### Cargo
@@ -238,20 +235,20 @@ By default, `Cargo` build is launched with the `--release` flag. It is possible 
 
 ```scala
 // default
-nativeBuildTool := Cargo.make(Seq("--release"))
+nativeBuildTool := Def.uncached(Cargo.make(Seq("--release")))
 // extra flags passed
-nativeBuildTool := Cargo.make(Seq("--release", "--ignore-rust-version"))
+nativeBuildTool := Def.uncached(Cargo.make(Seq("--release", "--ignore-rust-version")))
 // no flags passed, debug mode
-nativeBuildTool := Cargo.make(Nil)
+nativeBuildTool := Def.uncached(Cargo.make(Nil))
 ```
 
 The `cargo` executable can be replaced, i.e. with [cross](https://github.com/cross-rs/cross) for cross-platform builds:
 
 ```scala
 // cross build for the given target triple, with the `--release` flag
-nativeBuildTool := Cargo.cross("aarch64-unknown-linux-gnu")
+nativeBuildTool := Def.uncached(Cargo.cross("aarch64-unknown-linux-gnu"))
 // the same, configured manually
-nativeBuildTool := Cargo.make(Seq("--release", "--target", "aarch64-unknown-linux-gnu"), command = "cross")
+nativeBuildTool := Def.uncached(Cargo.make(Seq("--release", "--target", "aarch64-unknown-linux-gnu"), command = "cross"))
 ```
 
 When `--target` is passed, Cargo places the built library into `<target-dir>/<triple>/<profile>`; sbt-jni picks it up from there.
@@ -281,11 +278,11 @@ By default, `Meson` build is launched with the `--buildtype=release` flag. It is
 
 ```scala
 // default
-nativeBuildTool := Meson.make(Seq("--buildtype=release"))
+nativeBuildTool := Def.uncached(Meson.make(Seq("--buildtype=release")))
 // extra flags passed
-nativeBuildTool := Meson.make(Seq("--buildtype=release", "--fatal-meson-warnings"))
+nativeBuildTool := Def.uncached(Meson.make(Seq("--buildtype=release", "--fatal-meson-warnings")))
 // no flags passed, debug mode
-nativeBuildTool := Meson.make(Nil)
+nativeBuildTool := Def.uncached(Meson.make(Nil))
 ```
 
 ### JniPackage
@@ -314,6 +311,16 @@ ThisBuild / nativePlatformOverride := Some("armv7l-linux")
 #### Pre-built libraries
 
 Libraries that are not built by sbt-jni can be packaged from `lib_native` (`unmanagedNativeDirectories`). Files under `lib_native/<platform>/` are packaged as `/native/<platform>/`, e.g. `lib_native/x86_64-linux/libfoo.so` becomes `/native/x86_64-linux/libfoo.so`.
+
+Libraries of a single platform can also be picked up from arbitrary directories (`unmanagedPlatformDependentNativeDirectories`), which is useful to bundle binaries for several platforms (i.e. built in CI or via [cross](#cargo)) into one package. Each directory is mapped to its platform, files in it are packaged as `/native/<platform>/`. By default, it is `Seq(nativePlatform.value -> baseDirectory.value / "lib_native")`:
+
+```scala
+Compile / unmanagedPlatformDependentNativeDirectories := Seq(
+  "x86_64-linux"  -> baseDirectory.value / "target/native/x86_64-linux/bin/",
+  "x86_64-darwin" -> baseDirectory.value / "target/native/x86_64-darwin/bin/",
+  "arm64-darwin"  -> baseDirectory.value / "target/native/arm64-darwin/bin/"
+)
+```
 
 If the project has no native sources to build, disable native compilation, so that only the pre-built libraries are packaged:
 
