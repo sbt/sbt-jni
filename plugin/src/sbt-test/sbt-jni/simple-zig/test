@@ -1,0 +1,3 @@
+> nativeInit zig adder
+> +test
+> +core/run
