@@ -165,6 +165,20 @@ binaries into the native package:
 nativeMultipleOutputs := true
 ```
 
+The native build tool is configured via the `nativeBuildTool` task; build tools live in the `com.github.sbt.jni.build` package.
+On sbt 2.x, `nativeBuildTool` has to be wrapped into `Def.uncached`, since a `BuildTool` can't be stored in the sbt build cache;
+otherwise the build fails with `given evidence sjsonnew.JsonFormat[com.github.sbt.jni.build.BuildTool] is not found`.
+The examples below use the sbt 1.x syntax:
+
+```scala
+import com.github.sbt.jni.build._
+
+// sbt 1.x
+nativeBuildTool := Cargo.make(Seq("--release"))
+// sbt 2.x
+nativeBuildTool := Def.uncached(Cargo.make(Seq("--release")))
+```
+
 #### CMake
 
 A regular `CMake` native project definition usually looks this following way:
@@ -230,6 +244,17 @@ nativeBuildTool := Cargo.make(Seq("--release", "--ignore-rust-version"))
 // no flags passed, debug mode
 nativeBuildTool := Cargo.make(Nil)
 ```
+
+The `cargo` executable can be replaced, i.e. with [cross](https://github.com/cross-rs/cross) for cross-platform builds:
+
+```scala
+// cross build for the given target triple, with the `--release` flag
+nativeBuildTool := Cargo.cross("aarch64-unknown-linux-gnu")
+// the same, configured manually
+nativeBuildTool := Cargo.make(Seq("--release", "--target", "aarch64-unknown-linux-gnu"), command = "cross")
+```
+
+When `--target` is passed, Cargo places the built library into `<target-dir>/<triple>/<profile>`; sbt-jni picks it up from there.
 
 #### Meson
 

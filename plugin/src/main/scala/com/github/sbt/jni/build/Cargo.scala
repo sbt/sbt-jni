@@ -5,7 +5,9 @@ import sbt._
 import java.io.File
 import scala.sys.process._
 
-class Cargo(protected val configuration: Seq[String]) extends BuildTool {
+class Cargo(protected val configuration: Seq[String], protected val command: String) extends BuildTool {
+
+  def this(configuration: Seq[String]) = this(configuration, Cargo.DEFAULT_COMMAND)
 
   val name: String = Cargo.name
 
@@ -17,6 +19,15 @@ class Cargo(protected val configuration: Seq[String]) extends BuildTool {
   )
 
   def release: Boolean = configuration.exists(_.toLowerCase.contains("release"))
+
+  /**
+   * Target triple passed via `--target <triple>` or `--target=<triple>`, if any. When set, Cargo places artifacts into `<target-dir>/<triple>/<profile>`.
+   */
+  def target: Option[String] =
+    configuration
+      .sliding(2)
+      .collectFirst { case Seq("--target", t) => t }
+      .orElse(configuration.collectFirst { case s if s.startsWith("--target=") => s.stripPrefix("--target=") })
 
   def getInstance(baseDirectory: File, buildDirectory: File, logger: sbt.Logger, multipleOutputs: Boolean): Instance =
     new CargoInstance(baseDirectory, logger, multipleOutputs)
@@ -30,20 +41,21 @@ class Cargo(protected val configuration: Seq[String]) extends BuildTool {
       def buffer[T](f: => T): T = f
     }
 
-    def clean(): Unit = Process("cargo clean", baseDirectory) ! log
+    def clean(): Unit = Process(s"$command clean", baseDirectory) ! log
 
     def library(targetDirectory: File): List[File] = {
       val configurationString = (configuration ++ Seq("--target-dir", targetDirectory.getAbsolutePath.backslashed)).mkString(" ").trim
       val ev =
         Process(
-          s"cargo build $configurationString",
+          s"$command build $configurationString",
           baseDirectory
         ) ! log
       if (ev != 0) sys.error(s"Building native library failed. Exit code: $ev")
 
-      val subdir = if (release) "release" else "debug"
+      val profileDir = if (release) "release" else "debug"
+      val outputDir = target.fold(targetDirectory)(targetDirectory / _) / profileDir
       val products: List[File] =
-        (targetDirectory / subdir * ("*.so" | "*.dylib" | "*.dll")).get().filter(_.isFile).toList
+        (outputDir * ("*.so" | "*.dylib" | "*.dll")).get().filter(_.isFile).toList
 
       validate(products, multipleOutputs, logger)
     }
@@ -52,12 +64,23 @@ class Cargo(protected val configuration: Seq[String]) extends BuildTool {
 
 object Cargo {
   val name: String = "Cargo"
+  val DEFAULT_COMMAND: String = "cargo"
   val DEFAULT_CONFIGURATION = Seq("--release")
 
   /**
    * List of cargo parameters passed, target-dir is not configurable.
+   *
+   * @param command
+   *   the executable to invoke instead of `cargo`, i.e. `cross` (https://github.com/cross-rs/cross)
    */
-  def make(configuration: Seq[String] = DEFAULT_CONFIGURATION): BuildTool = new Cargo(configuration)
+  def make(configuration: Seq[String] = DEFAULT_CONFIGURATION, command: String = DEFAULT_COMMAND): BuildTool =
+    new Cargo(configuration, command)
+
+  /**
+   * Cargo build tool that uses cross (https://github.com/cross-rs/cross) to build for the given target triple.
+   */
+  def cross(target: String, configuration: Seq[String] = DEFAULT_CONFIGURATION): BuildTool =
+    make(configuration ++ Seq("--target", target), "cross")
 
   /**
    * Cargo build tool, with the `--release` flag.
