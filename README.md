@@ -150,6 +150,8 @@ Since this plugin is basically a command-line wrapper, native build tools must f
 
 - [CMake](#cmake)
 - [Cargo (Rust)](#cargo)
+- [Meson](#meson)
+- [Zig](#zig)
 
 An initial, compatible build template can be obtained by running `sbt nativeInit <tool>`. Once the native build tool initialised, projects are built by calling the `sbt nativeCompile` task.
 
@@ -261,6 +263,48 @@ nativeBuildTool := Meson.make(Seq("--buildtype=release"))
 nativeBuildTool := Meson.make(Seq("--buildtype=release", "--fatal-meson-warnings"))
 // no flags passed, debug mode
 nativeBuildTool := Meson.make(Nil)
+```
+
+#### Zig
+
+A regular `Zig` native project definition usually looks this following way:
+
+```scala
+lazy val native = project
+  // baseDirectory = <project_root>/native
+  .settings(nativeCompile / sourceDirectory := baseDirectory.value)
+  .enablePlugins(JniNative)
+```
+
+Source directory is set to `baseDirectory.value` since the `Zig` project structure is of the following shape:
+
+```
+├── build.zig
+├── src/
+│   ├── library.zig
+
+```
+
+The `nativeInit zig` template requires Zig 0.17. It exposes `jni.h` (located via `JAVA_HOME`, which defaults to the JDK sbt runs on) as the `jni` module:
+
+```zig
+const jni = @import("jni");
+
+export fn Java_simplezig_Adder_plus(env: *jni.JNIEnv, this: jni.jobject, term: jni.jint) callconv(.c) jni.jint {
+    // ...
+}
+```
+
+`zig build install` is launched with the `--prefix` and `--cache-dir` flags pointing into `nativeCompile / target`, so no build artifacts are left in the source tree.
+By default, `Zig` build is launched with the `-Doptimize=ReleaseFast` flag. It is possible to configure `Zig` by overriding the `nativeBuildTool` setting:
+
+```scala
+// default
+nativeBuildTool := Zig.make(Seq("-Doptimize=ReleaseFast"))
+// release with safety checks
+nativeBuildTool := Zig.make(Seq("-Doptimize=ReleaseSafe"))
+// no flags passed, debug mode
+nativeBuildTool := Zig.make(Nil)
 ```
 
 ### JniPackage
