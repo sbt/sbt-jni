@@ -38,15 +38,10 @@ class CMake(protected val configuration: Seq[String]) extends BuildTool with Con
       if (cmakeVersion >= 312) Seq("--parallel", parallelJobs.toString)
       else Seq.empty
 
-    override def configure(target: File) = {
-      // disable producing versioned library files, not needed for fat jars
+    override def configure(target: File) =
       cmakeProcess(
-        ((s"-DCMAKE_INSTALL_PREFIX:PATH=${target.getAbsolutePath}" +: configuration) ++ Seq(
-          cmakeVersion.toString,
-          baseDirectory.getAbsolutePath
-        ))*
+        ((s"-DCMAKE_INSTALL_PREFIX:PATH=${target.getAbsolutePath}" +: configuration) :+ baseDirectory.getAbsolutePath)*
       )
-    }
 
     override def clean(): Unit = cmakeProcess(
       "--build",
