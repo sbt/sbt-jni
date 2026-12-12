@@ -46,6 +46,11 @@ jobs:
       - run: python3 -m pip install meson ninja
         if: matrix.os == 'ubuntu-latest'
 
+      - uses: mlugg/setup-zig@v2
+        if: matrix.os != 'windows-latest'
+        with:
+          version: 0.17.1
+
       # git on Windows checks out CRLF line endings, so formatting is checked elsewhere
       - name: Check formatting
         if: matrix.os != 'windows-latest'

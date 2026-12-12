@@ -5,6 +5,7 @@
 Cargo.toml
 meson.build
 meson.options
+build.zig
 
 # compiled native libraries
 *.so
