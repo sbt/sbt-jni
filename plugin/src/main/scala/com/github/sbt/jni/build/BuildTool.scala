@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Files
 
 import scala.io.Source
+import scala.sys.process.ProcessLogger
 
 import sbt.Logger
 
@@ -72,6 +73,16 @@ trait BuildTool {
       targetDirectory: File
     ): List[File]
 
+  }
+
+  /**
+   * Logger for the native build tool processes. Build tools report progress and warnings on stderr, these are logged as warnings instead of errors;
+   * IntelliJ also doesn't start tests if a line is printed as "error". Failures are reported via the process exit code.
+   */
+  protected def processLogger(logger: Logger): ProcessLogger = new ProcessLogger {
+    def out(s: => String): Unit = logger.info(s)
+    def err(s: => String): Unit = logger.warn(s)
+    def buffer[T](f: => T): T = f
   }
 
   /**

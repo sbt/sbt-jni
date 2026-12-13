@@ -35,12 +35,7 @@ class Cargo(protected val configuration: Seq[String], protected val command: Str
 
   class CargoInstance(protected val baseDirectory: File, protected val logger: sbt.Logger, protected val multipleOutputs: Boolean)
       extends super.Instance {
-    // IntelliJ friendly logger, IntelliJ doesn't start tests if a line is printed as "error", which Cargo does for regular output
-    protected val log: ProcessLogger = new ProcessLogger {
-      def out(s: => String): Unit = logger.info(s)
-      def err(s: => String): Unit = logger.warn(s)
-      def buffer[T](f: => T): T = f
-    }
+    protected val log: ProcessLogger = processLogger(logger)
 
     def clean(): Unit = Process(s"$command clean", baseDirectory) ! log
 

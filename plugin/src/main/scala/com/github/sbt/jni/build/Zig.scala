@@ -26,12 +26,7 @@ class Zig(protected val configuration: Seq[String]) extends BuildTool {
     protected val logger: sbt.Logger,
     protected val multipleOutputs: Boolean
   ) extends super.Instance {
-    // zig reports progress and warnings on stderr, don't log them as errors
-    protected val log: ProcessLogger = new ProcessLogger {
-      def out(s: => String): Unit = logger.info(s)
-      def err(s: => String): Unit = logger.warn(s)
-      def buffer[T](f: => T): T = f
-    }
+    protected val log: ProcessLogger = processLogger(logger)
 
     // keep zig's local cache out of the source tree
     protected def cacheDirectory: File = buildDirectory / "zig-cache"
