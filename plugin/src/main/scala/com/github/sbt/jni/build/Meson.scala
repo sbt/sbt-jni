@@ -42,7 +42,7 @@ class Meson(protected val configuration: Seq[String]) extends BuildTool with Con
       "-C",
       mesonBuildDir.getAbsolutePath,
       "--clean"
-    ).run(log)
+    ) ! processLogger(log)
 
     override def make(): ProcessBuilder = mesonProcess(
       "compile",

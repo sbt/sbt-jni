@@ -48,7 +48,7 @@ class CMake(protected val configuration: Seq[String]) extends BuildTool with Con
       buildDirectory.getAbsolutePath,
       "--target",
       "clean"
-    ).run(log)
+    ) ! processLogger(log)
 
     override def make(): ProcessBuilder = cmakeProcess(
       (Seq("--build", buildDirectory.getAbsolutePath) ++ parallelOptions)*

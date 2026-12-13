@@ -30,7 +30,7 @@ trait ConfigureMakeInstall { self: BuildTool =>
 
       val ev: Int = (
         configure(targetDirectory) #&& make() #&& install()
-      ) ! log
+      ) ! processLogger(log)
 
       if (ev != 0) sys.error(s"Building native library failed. Exit code: ${ev}")
 
