@@ -1,31 +1,38 @@
 name-template: '$NEXT_MINOR_VERSION'
 tag-template: 'v$NEXT_MINOR_VERSION'
 categories:
+  - type: 'pre-include'
+    when:
+      labels:
+        - 'feature'
+        - 'enhancement'
+        - 'dependency-update'
+        - 'dependencies'
+        - 'fix'
+        - 'bugfix'
+        - 'bug'
+  - type: 'pre-exclude'
+    when:
+      labels:
+        - 'skip-changelog'
+        - 'docs'
+        - 'build'
   - title: 'Added'
-    labels:
-      - 'feature'
+    when:
+      labels:
+        - 'feature'
   - title: 'Changed'
-    labels:
-      - 'enhancement'
-      - 'dependency-update'
-      - 'dependencies'
+    when:
+      labels:
+        - 'enhancement'
+        - 'dependency-update'
+        - 'dependencies'
   - title: 'Fixed'
-    labels:
-      - 'fix'
-      - 'bugfix'
-      - 'bug'
-include-labels:
-  - 'feature'
-  - 'enhancement'
-  - 'dependency-update'
-  - 'dependencies'
-  - 'fix'
-  - 'bugfix'
-  - 'bug'
-exclude-labels:
-  - 'skip-changelog'
-  - 'docs'
-  - 'build'
-change-template: '- $TITLE [#$NUMBER](https://github.com/sbt/sbt-jni/pull/$NUMBER) (@$AUTHOR)'
+    when:
+      labels:
+        - 'fix'
+        - 'bugfix'
+        - 'bug'
+pr-template: '- $PR_TITLE [#$PR_NUMBER](https://github.com/sbt/sbt-jni/pull/$PR_NUMBER) (@$PR_AUTHOR)'
 template: |
   $CHANGES
